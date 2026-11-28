@@ -209,6 +209,12 @@ pub(crate) fn on_keydown(event: web_sys::KeyboardEvent, runner: &mut AppRunner) 
         query_layout_map: _, // handled by `key_down`
     } = runner.input.keys.key_down(&event);
 
+    if event.location() == web_sys::KeyboardEvent::DOM_KEY_LOCATION_NUMPAD
+        && let Some(physical_key) = physical_key
+    {
+        runner.input.raw.numpad_keys.push(physical_key);
+    }
+
     if let Some(active_key) = logical_key {
         let egui_event = egui::Event::Key {
             key: active_key,

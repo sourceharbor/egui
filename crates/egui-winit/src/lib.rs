@@ -3166,8 +3166,8 @@ impl State {
 
             state,
 
-            location: _, // e.g. is it on the numpad?
-            repeat: _,   // egui will figure this out for us
+            location,
+            repeat: _, // egui will figure this out for us
             ..
         } = event;
 
@@ -3178,6 +3178,13 @@ impl State {
         } else {
             None
         };
+
+        if pressed
+            && *location == winit::keyboard::KeyLocation::Numpad
+            && let Some(physical_key) = physical_key
+        {
+            self.egui_input.numpad_keys.push(physical_key);
+        }
 
         let (latin_key, latin_char, prefer_latin) = latin_key(event, self.modifiers);
         if prefer_latin && let (Some(physical_key), Some(latin_char)) = (physical_key, latin_char) {

@@ -105,6 +105,14 @@ pub struct RawInput {
     /// `egui-winit` fills this on Linux (X11 and Wayland) while the layout isn't Latin, and on
     /// macOS from the layout's ⌘ table while ⌘ is held. See [`Self::latin_layout_char`].
     pub latin_layout_chars: Vec<(Key, char)>,
+
+    /// The keys pressed in this input on the numeric keypad, in order. [`Key`] names a keypad digit
+    /// and the main row's alike ([`Key::Num1`]), so this tells them apart: Alt with keypad digits
+    /// enters a character code, Alt with the main row's is a shortcut.
+    ///
+    /// `egui-winit` fills this from the key's location, and the web backend from the DOM's. See
+    /// [`Self::pressed_on_numpad`].
+    pub numpad_keys: Vec<Key>,
 }
 
 impl Default for RawInput {
@@ -123,6 +131,7 @@ impl Default for RawInput {
             system_theme: None,
             keyboard_layout_is_latin: None,
             latin_layout_chars: Vec::new(),
+            numpad_keys: Vec::new(),
             safe_area_insets: Default::default(),
         }
     }
@@ -145,6 +154,11 @@ impl RawInput {
             .rev()
             .find(|(key, _)| *key == physical_key)
             .map(|&(_, c)| c)
+    }
+
+    /// Whether `key` was pressed on the numeric keypad in this input. See [`Self::numpad_keys`].
+    pub fn pressed_on_numpad(&self, key: Key) -> bool {
+        self.numpad_keys.contains(&key)
     }
 
     /// Info about the active viewport
@@ -177,6 +191,7 @@ impl RawInput {
             system_theme: self.system_theme,
             keyboard_layout_is_latin: self.keyboard_layout_is_latin,
             latin_layout_chars: core::mem::take(&mut self.latin_layout_chars),
+            numpad_keys: core::mem::take(&mut self.numpad_keys),
         }
     }
 
@@ -196,6 +211,7 @@ impl RawInput {
             system_theme,
             keyboard_layout_is_latin,
             mut latin_layout_chars,
+            mut numpad_keys,
             safe_area_insets: safe_area,
         } = newer;
 
@@ -212,6 +228,7 @@ impl RawInput {
         self.system_theme = system_theme;
         self.keyboard_layout_is_latin = keyboard_layout_is_latin.or(self.keyboard_layout_is_latin);
         self.latin_layout_chars.append(&mut latin_layout_chars);
+        self.numpad_keys.append(&mut numpad_keys);
         self.safe_area_insets = safe_area.or(self.safe_area_insets);
     }
 }
@@ -232,6 +249,7 @@ impl RawInput {
             system_theme,
             keyboard_layout_is_latin,
             latin_layout_chars,
+            numpad_keys,
             safe_area_insets: safe_area,
         } = self;
 
@@ -265,6 +283,7 @@ impl RawInput {
             "keyboard_layout_is_latin: {keyboard_layout_is_latin:?}"
         ));
         ui.label(format!("latin_layout_chars: {latin_layout_chars:?}"));
+        ui.label(format!("numpad_keys: {numpad_keys:?}"));
         ui.label(format!("safe_area: {safe_area:?}"));
         ui.scope(|ui| {
             ui.set_min_height(150.0);
@@ -321,5 +340,24 @@ mod tests {
         let frame = input.take();
         assert_eq!(frame.latin_layout_char(Key::C), Some('j'));
         assert_eq!(input.latin_layout_char(Key::C), None);
+    }
+
+    #[test]
+    fn numpad_keys_belong_to_one_input() {
+        let mut input = RawInput {
+            numpad_keys: vec![Key::Num0],
+            ..Default::default()
+        };
+        input.append(RawInput {
+            numpad_keys: vec![Key::Num2],
+            ..Default::default()
+        });
+        assert!(input.pressed_on_numpad(Key::Num0));
+        assert!(input.pressed_on_numpad(Key::Num2));
+        assert!(!input.pressed_on_numpad(Key::Num1));
+
+        let frame = input.take();
+        assert!(frame.pressed_on_numpad(Key::Num2));
+        assert!(!input.pressed_on_numpad(Key::Num2));
     }
 }
